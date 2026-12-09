@@ -250,31 +250,85 @@ const ANNOUNCEMENTS = [
   { date: "2026-12-09", text: "SUNY ESF Alumni Social (Thu 6:30 PM): location to be announced." }
 ];
 
-/* Nearby places. DRAFT: every entry needs to be verified (still open,
-   address, winter hours) before launch. Walk times from the hotel are
-   rough estimates. */
+/* Nearby places — researched Dec 9, 2026 from restaurant sites and listings
+   (OpenTable, Saratoga Chamber, etc.). Sources often disagree, so the app
+   always says "call ahead". Re-check in late January.
+   Removed after research: Circus Café (closed 2017), The Merry Monk and
+   Saratoga Coffee Traders (closed).
+
+   hours: one entry per day (sun..sat), each a list of [open, close] in
+   24-hour time. A close past midnight uses 24+ (e.g. "25:00" = 1 AM).
+   Leave `hours` out when they couldn't be confirmed; `hoursText` is then shown.
+   `confidence: "low"` shows a stronger call-ahead warning. */
 const PLACES = [
-  { name: "Hotel Restaurant (on site)", cat: "food", walk: 0, address: "Saratoga Hilton, lower level", blurb: "Full-service restaurant inside the hotel, next to Highrock.", noDirections: true },
-  { name: "Max London's", cat: "food", walk: 3, address: "466 Broadway, Saratoga Springs, NY", blurb: "Wood-fired and seasonal; good for a sit-down dinner." },
-  { name: "15 Church", cat: "food", walk: 4, address: "15 Church St, Saratoga Springs, NY", blurb: "Upscale steak and seafood. Reservations recommended." },
-  { name: "Wheatfields Restaurant & Wine Bar", cat: "food", walk: 5, address: "440 Broadway, Saratoga Springs, NY", blurb: "Fresh pasta and Italian, right on Broadway." },
-  { name: "Putnam Market", cat: "food", walk: 5, address: "435 Broadway, Saratoga Springs, NY", blurb: "Gourmet market with sandwiches and prepared food to go." },
-  { name: "Hattie's Restaurant", cat: "food", walk: 7, address: "45 Phila St, Saratoga Springs, NY", blurb: "Southern comfort food and fried chicken." },
-  { name: "Sushi Thai Garden", cat: "food", walk: 7, address: "44 Phila St, Saratoga Springs, NY", blurb: "Sushi and Thai." },
-  { name: "Olde Bryan Inn", cat: "food", walk: 8, address: "123 Maple Ave, Saratoga Springs, NY", blurb: "Classic American fare in a historic stone building. Group-friendly." },
-  { name: "Circus Café", cat: "food", walk: 8, address: "392 Broadway, Saratoga Springs, NY", blurb: "Casual and lively; big menu." },
+  { name: "534 Bistro (in the hotel)", cat: "food", cuisine: "American, Saratoga-inspired", walk: 0,
+    address: "Saratoga Hilton, lower level", phone: "(518) 584-4000", noDirections: true,
+    blurb: "The Hilton's full-service restaurant, next to Highrock.",
+    hoursText: "Breakfast Mon–Fri 6:30–10 AM, Sat–Sun 7–11 AM. Lunch & dinner: ask the front desk." },
+  { name: "Max London's", cat: "food", cuisine: "Seasonal American & Italian", walk: 3,
+    address: "466 Broadway, Saratoga Springs, NY", phone: "(518) 587-3535",
+    blurb: "Menu changes daily with what's fresh; craft cocktails.",
+    hoursText: "Dinner nightly from 5 PM · Brunch Fri–Sun 11 AM–3 PM" },
+  { name: "15 Church", cat: "food", cuisine: "Upscale steak & seafood", walk: 4,
+    address: "15 Church St, Saratoga Springs, NY", phone: "(518) 587-1515", confidence: "low",
+    blurb: "Special-occasion dinner spot under new ownership. Reservations recommended.",
+    hours: { sun: [], mon: [["17:00", "21:30"]], tue: [["17:00", "21:30"]], wed: [["17:00", "21:30"]], thu: [["17:00", "21:30"]], fri: [["17:00", "22:00"]], sat: [["17:00", "22:00"]] } },
+  { name: "Wheatfields Restaurant & Wine Bar", cat: "food", cuisine: "Italian · fresh pasta", walk: 5,
+    address: "440 Broadway, Saratoga Springs, NY", phone: "(518) 587-0534",
+    blurb: "House-made pasta right on Broadway; good for groups.",
+    hours: { sun: [["11:00", "21:00"]], mon: [["11:30", "21:00"]], tue: [["11:30", "21:00"]], wed: [["11:30", "21:00"]], thu: [["11:30", "21:00"]], fri: [["11:30", "22:00"]], sat: [["11:30", "22:00"]] } },
+  { name: "Putnam Market", cat: "food", cuisine: "Gourmet market · sandwiches & salads", walk: 5,
+    address: "431 Broadway, Saratoga Springs, NY", phone: "(518) 587-3663",
+    blurb: "Quick lunch to go: sandwiches, salads and prepared food.",
+    hours: { sun: [["10:00", "17:00"]], mon: [["10:00", "18:00"]], tue: [["10:00", "18:00"]], wed: [["10:00", "18:00"]], thu: [["10:00", "18:00"]], fri: [["10:00", "18:00"]], sat: [["10:00", "18:00"]] } },
+  { name: "Hattie's Restaurant", cat: "food", cuisine: "Southern & Louisiana comfort food", walk: 7,
+    address: "45 Phila St, Saratoga Springs, NY", phone: "(518) 584-4790",
+    blurb: "Famous fried chicken. Closed Mon–Tue.",
+    hours: { sun: [["10:00", "14:00"]], mon: [], tue: [], wed: [["17:00", "21:00"]], thu: [["17:00", "21:00"]], fri: [["17:00", "21:00"]], sat: [["10:00", "14:00"], ["17:00", "21:00"]] } },
+  { name: "Sushi Thai Garden", cat: "food", cuisine: "Japanese sushi & Thai", walk: 7,
+    address: "44 Phila St, Saratoga Springs, NY", phone: "(518) 580-0900",
+    blurb: "Sushi rolls, curries and noodle dishes.",
+    hours: { sun: [["11:30", "15:00"], ["16:30", "22:00"]], mon: [["11:30", "15:00"], ["16:30", "22:00"]], tue: [["11:30", "15:00"], ["16:30", "22:00"]], wed: [["11:30", "15:00"], ["16:30", "22:00"]], thu: [["11:30", "15:00"], ["16:30", "22:00"]], fri: [["11:30", "15:00"], ["16:30", "22:00"]], sat: [["11:30", "15:00"], ["16:30", "22:00"]] } },
+  { name: "Olde Bryan Inn", cat: "food", cuisine: "American tavern fare", walk: 8,
+    address: "123 Maple Ave, Saratoga Springs, NY", phone: "(518) 587-2990",
+    blurb: "Historic 1773 stone inn; group-friendly. Bar open an hour later.",
+    hours: { sun: [["11:00", "22:00"]], mon: [["11:00", "22:00"]], tue: [["11:00", "22:00"]], wed: [["11:00", "22:00"]], thu: [["11:00", "22:00"]], fri: [["11:00", "23:00"]], sat: [["11:00", "23:00"]] } },
 
-  { name: "The Merry Monk", cat: "bar", walk: 6, address: "84 Henry St, Saratoga Springs, NY", blurb: "Belgian beers and mussels." },
-  { name: "Henry Street Taproom", cat: "bar", walk: 6, address: "86 Henry St, Saratoga Springs, NY", blurb: "Craft beer on tap." },
-  { name: "Saratoga City Tavern", cat: "bar", walk: 7, address: "19 Phila St, Saratoga Springs, NY", blurb: "Big sports bar; good for groups." },
-  { name: "Gaffney's", cat: "bar", walk: 8, address: "16 Caroline St, Saratoga Springs, NY", blurb: "Bar and restaurant on Caroline Street." },
-  { name: "The Parting Glass", cat: "bar", walk: 8, address: "40 Lake Ave, Saratoga Springs, NY", blurb: "Irish pub with pub food." },
-  { name: "Druthers Brewing Co.", cat: "bar", walk: 9, address: "381 Broadway, Saratoga Springs, NY", blurb: "Local brewpub with a full menu." },
+  { name: "Druthers Brewing Co.", cat: "bar", cuisine: "Brewpub · American", walk: 9,
+    address: "381 Broadway, Saratoga Springs, NY", phone: "(518) 306-5275",
+    blurb: "Local brewery with a full menu. Kitchen closes an hour before the bar. Busy, so reserve.",
+    hours: { sun: [["11:30", "22:00"]], mon: [["11:30", "22:00"]], tue: [["11:30", "22:00"]], wed: [["11:30", "22:00"]], thu: [["11:30", "22:00"]], fri: [["11:30", "23:00"]], sat: [["11:30", "23:00"]] } },
+  { name: "Henry Street Taproom", cat: "bar", cuisine: "Craft beer bar · small plates", walk: 6,
+    address: "86 Henry St, Saratoga Springs, NY", phone: "(518) 886-8938",
+    blurb: "Rotating craft taps and a small kitchen. Closed Mondays.",
+    hours: { sun: [["12:00", "23:00"]], mon: [], tue: [["16:00", "24:00"]], wed: [["16:00", "24:00"]], thu: [["16:00", "24:00"]], fri: [["16:00", "25:00"]], sat: [["12:00", "25:00"]] } },
+  { name: "Harvey's Restaurant & Bar", cat: "bar", cuisine: "Irish-style pub", walk: 6,
+    address: "14 Phila St, Saratoga Springs, NY",
+    blurb: "Lively pub with food late into the night.",
+    hours: { sun: [["11:00", "24:00"]], mon: [["15:00", "24:00"]], tue: [["15:00", "24:00"]], wed: [["15:00", "24:00"]], thu: [["15:00", "24:00"]], fri: [["15:00", "26:00"]], sat: [["11:00", "26:00"]] } },
+  { name: "The Parting Glass", cat: "bar", cuisine: "Irish pub", walk: 8,
+    address: "40-42 Lake Ave, Saratoga Springs, NY", phone: "(518) 583-1916",
+    blurb: "Classic Irish pub with a full pub menu.",
+    hours: { sun: [["11:00", "24:00"]], mon: [["11:00", "25:00"]], tue: [["11:00", "25:00"]], wed: [["11:00", "25:00"]], thu: [["11:00", "25:00"]], fri: [["11:00", "26:00"]], sat: [["11:00", "26:00"]] } },
+  { name: "Saratoga City Tavern", cat: "bar", cuisine: "Sports bar · 110+ drafts", walk: 7,
+    address: "19-21 Caroline St, Saratoga Springs, NY", confidence: "low",
+    blurb: "Five floors of bars; good for big groups.",
+    hoursText: "Open 7 days. Hours not confirmed; call or check their website." },
+  { name: "The Parlor @ Gaffney's", cat: "bar", cuisine: "Bar & restaurant", walk: 7,
+    address: "16 Caroline St, Saratoga Springs, NY", phone: "(518) 306-4295", confidence: "low",
+    blurb: "Longtime Caroline Street spot, recently reopened under new owners.",
+    hoursText: "Hours not confirmed since reopening; call ahead." },
 
-  { name: "Mrs. London's Bakery", cat: "coffee", walk: 3, address: "464 Broadway, Saratoga Springs, NY", blurb: "Pastries and coffee." },
-  { name: "Saratoga Coffee Traders", cat: "coffee", walk: 4, address: "447 Broadway, Saratoga Springs, NY", blurb: "Local coffee roaster." },
-  { name: "Uncommon Grounds", cat: "coffee", walk: 7, address: "402 Broadway, Saratoga Springs, NY", blurb: "Coffee and bagels." }
+  { name: "Mrs. London's Bakery", cat: "coffee", cuisine: "Bakery & café", walk: 3,
+    address: "464 Broadway, Saratoga Springs, NY", phone: "(518) 581-8100",
+    blurb: "Pastries, bread and coffee, next to Max London's.",
+    hours: { sun: [["07:00", "18:00"]], mon: [["07:00", "18:00"]], tue: [["07:00", "18:00"]], wed: [["07:00", "18:00"]], thu: [["07:00", "18:00"]], fri: [["07:00", "18:00"]], sat: [["07:00", "18:00"]] } },
+  { name: "Uncommon Grounds", cat: "coffee", cuisine: "Coffee & bagels", walk: 7,
+    address: "402 Broadway, Saratoga Springs, NY",
+    blurb: "Local roaster with bagels baked in-house; opens early.",
+    hours: { sun: [["06:30", "21:00"]], mon: [["06:00", "21:00"]], tue: [["06:00", "21:00"]], wed: [["06:00", "21:00"]], thu: [["06:00", "21:00"]], fri: [["06:00", "21:00"]], sat: [["06:30", "21:00"]] } }
 ];
+const PLACES_CHECKED = "Dec 9, 2026";
 
 const RESOURCES = [
   { label: "Society of American Foresters", url: "https://www.eforester.org/" },
@@ -287,15 +341,27 @@ const RESOURCES = [
 ];
 
 /* Santoro's Logging — contact info only (no booth, no quote form).
-   TODO: fill in phone and email; leave blank to hide them. */
+   If you change the contact person, also update contact.vcf (the "Add contact" file). */
 const SANTOROS = {
   name: "Santoro's Logging",
   tagline: "Proud to support New York's forestry community",
   about: "Santoro's Logging is a New York logging company working alongside the foresters, landowners and mills that keep our forests healthy and productive. We're glad to bring this app to the 2027 NYSAF Annual Meeting.",
-  phone: "",   // e.g. "(518) 555-0123"
-  email: "",   // e.g. "info@santoroslogging.com"
   website: "https://santoroslogging.com",
-  websiteLabel: "santoroslogging.com"
+  websiteLabel: "santoroslogging.com",
+  contact: {
+    name: "Gabe DeBrita",
+    title: "Business Operations Forester",
+    phone: "(607) 221-5545",
+    email: "debritagm@gmail.com",
+    vcard: "contact.vcf"
+  }
+};
+
+/* Anonymous usage counts (no personal data). Paste the Website ID from
+   Umami Cloud (cloud.umami.is) to turn tracking on; blank = off. */
+const ANALYTICS = {
+  umamiWebsiteId: "",
+  umamiScript: "https://cloud.umami.is/script.js"
 };
 
 const SAFETY = {

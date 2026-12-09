@@ -12,6 +12,13 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="NYSAF 2027">
   <link rel="stylesheet" href="css/app.css">
+  <script>
+    // Set dark/light before the page draws, to avoid a white flash.
+    (function () {
+      var p = "auto"; try { p = JSON.parse(localStorage.getItem("nysaf27.theme")) || "auto"; } catch (e) {}
+      if (p === "dark" || (p === "auto" && window.matchMedia("(prefers-color-scheme: dark)").matches)) document.documentElement.classList.add("dark");
+    })();
+  </script>
 </head>
 <body>
   <!-- Brief sponsor splash (once per visit) -->
@@ -27,6 +34,7 @@
       <div id="subtitle">Saratoga Springs · Feb 3–5</div>
     </div>
     <span id="offline-pill" hidden>Offline</span>
+    <button id="theme-btn" class="icon-btn theme-btn" aria-label="Switch to dark mode">&#9790;</button>
   </header>
 
   <main id="view" tabindex="-1"></main>

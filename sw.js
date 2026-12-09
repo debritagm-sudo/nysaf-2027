@@ -1,6 +1,6 @@
 /* Service worker: saves the app on the phone so it works with no signal.
    Bump VERSION whenever any app file changes so phones pick up the update. */
-const VERSION = "nysaf27-v0.1.1";
+const VERSION = "nysaf27-v0.2.0";
 const SHELL = [
   "./",
   "index.html",
@@ -9,6 +9,7 @@ const SHELL = [
   "js/map.js",
   "js/app.js",
   "manifest.webmanifest",
+  "contact.vcf",
   "img/icon-192.png",
   "img/icon-512.png",
   "img/icon-180.png",

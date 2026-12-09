@@ -57,6 +57,51 @@
     return { d, h, m };
   }
 
+  // iPhone/iPad: open the contact file directly (Safari shows "Add to Contacts").
+  const isIOS = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+
+  /* ---------------- anonymous usage counts (Umami) ----------------
+     Only button names are sent (e.g. "Add contact"), never personal data.
+     Taps made offline are saved and sent when the phone reconnects. */
+  const Q_KEY = "trackQueue";
+  function loadAnalytics() {
+    if (!ANALYTICS.umamiWebsiteId || location.protocol === "file:" || /^(localhost|127\.)/.test(location.hostname)) return;
+    const s = document.createElement("script");
+    s.defer = true; s.src = ANALYTICS.umamiScript;
+    s.dataset.websiteId = ANALYTICS.umamiWebsiteId;
+    s.onload = flushTrack;
+    document.head.appendChild(s);
+  }
+  function track(name) {
+    const q = store.get(Q_KEY, []);
+    q.push(name);
+    store.set(Q_KEY, q.slice(-200));
+    flushTrack();
+  }
+  function flushTrack() {
+    if (!navigator.onLine || !window.umami || typeof window.umami.track !== "function") return;
+    const q = store.get(Q_KEY, []);
+    store.set(Q_KEY, []);
+    q.forEach((n) => { try { window.umami.track(n); } catch {} });
+  }
+  window.addEventListener("online", flushTrack);
+  document.addEventListener("click", (e) => {
+    const t = e.target.closest("[data-track]");
+    if (t) track(t.dataset.track);
+  }, true);
+
+  /* ---------------- theme (light / dark / auto) ---------------- */
+  const darkMQ = window.matchMedia("(prefers-color-scheme: dark)");
+  function applyTheme() {
+    const pref = store.get("theme", "auto");
+    const dark = pref === "dark" || (pref === "auto" && darkMQ.matches);
+    document.documentElement.classList.toggle("dark", dark);
+    document.querySelector('meta[name="theme-color"]').setAttribute("content", dark ? "#0B130E" : "#0F2418");
+    const b = $("#theme-btn");
+    if (b) { b.innerHTML = dark ? "&#9788;" : "&#9790;"; b.setAttribute("aria-label", dark ? "Switch to light mode" : "Switch to dark mode"); }
+  }
+  darkMQ.addEventListener?.("change", applyTheme);
+
   /* ---------------- calendar (.ics) ---------------- */
   function icsDate(d) { return new Date(d).toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, ""); }
   function downloadIcs(items, filename) {
@@ -89,17 +134,28 @@
     const type = TYPES[s.type] || {};
     const live = isLive(s);
     const sub = [opts.showDay ? EVENT.days.find((d) => d.id === s.day)?.label : null, timeRange(s), roomLabel(s)].filter(Boolean).join(" · ");
+    let liveLabel = "", liveProgress = "";
+    if (live) {
+      const t = now(), st = new Date(s.start), en = new Date(s.end);
+      const pct = Math.round(((t - st) / (en - st)) * 100);
+      const left = Math.max(1, Math.round((en - t) / 60000));
+      const leftTxt = left >= 90 ? `${Math.floor(left / 60)} hr ${left % 60 ? (left % 60) + " min " : ""}left` : `${left} min left`;
+      liveLabel = `<div class="live-label"><span class="live-dot"></span>Happening now · ${leftTxt}</div>`;
+      liveProgress = `<div class="live-progress" aria-hidden="true"><span style="width:${pct}%"></span></div>`;
+    }
     return `<div class="session ${live ? "now" : ""}" style="--type:${type.color}" data-session="${s.id}">
       <div class="body">
+        ${liveLabel}
         <div class="t">${esc(s.title)}</div>
-        <div class="sub">${live ? '<span class="tag live">Now</span>' : ""}${s.fee ? '<span class="tag fee">Extra fee</span>' : ""}${esc(sub)}</div>
+        <div class="sub">${s.fee ? '<span class="tag fee">Extra fee</span>' : ""}${esc(sub)}</div>
+        ${liveProgress}
       </div>
       ${s.allDay ? "" : `<button class="star ${starred.has(s.id) ? "on" : ""}" data-star="${s.id}" aria-label="Add to My Schedule" aria-pressed="${starred.has(s.id)}">&#9733;</button>`}
     </div>`;
   }
 
   function sponsorCard() {
-    return `<div class="card sponsor-card tap" data-go="#more/santoros">
+    return `<div class="card sponsor-card tap" data-go="#more/santoros" data-track="Santoro's card (home)">
       <img src="img/santoros-logo-trees.png" alt="Santoro's Logging logo">
       <div><div class="k">App sponsor</div><div class="v">${esc(SANTOROS.tagline)}</div>
       <div class="small muted">Santoro's Logging · ${esc(SANTOROS.websiteLabel)}</div></div>
@@ -196,12 +252,31 @@
     if (!items.length) {
       html += `<div class="empty">${schedState.mine ? "Tap the &#9733; on any session to add it to your schedule." : "Nothing in this category today."}</div>`;
     } else {
-      let last = null;
-      items.forEach((s) => {
-        const g = s.allDay ? "Multi-day" : fmtTime(s.start);
-        if (g !== last) { html += `<div class="time-group">${g}</div>`; last = g; }
-        html += sessionRow(s);
-      });
+      const t = now();
+      const isToday = EVENT.days.find((d) => d.id === schedState.day)?.date === dayKey(t);
+      const grouped = (list, cls = "") => {
+        let last = null, out = "";
+        list.forEach((s) => {
+          const g = s.allDay ? "Multi-day" : fmtTime(s.start);
+          if (g !== last) { out += `<div class="time-group">${g}</div>`; last = g; }
+          out += cls ? sessionRow(s).replace('class="session', `class="session ${cls}`) : sessionRow(s);
+        });
+        return out;
+      };
+      if (!isToday) {
+        html += grouped(items);
+      } else {
+        // Today: earlier (collapsed) → happening now (highlighted) → up next.
+        const multi = items.filter((s) => s.allDay);
+        const past = items.filter((s) => !s.allDay && new Date(s.end) <= t);
+        const live = items.filter((s) => isLive(s, t)).sort((a, b) => (new Date(a.end) - new Date(a.start)) - (new Date(b.end) - new Date(b.start)));
+        const next = items.filter((s) => !s.allDay && new Date(s.start) > t);
+        html += grouped(multi);
+        if (past.length) html += `<details class="earlier"><summary>Earlier today · ${past.length} session${past.length > 1 ? "s" : ""}</summary>${grouped(past, "past")}</details>`;
+        html += `<div class="now-box" id="now-line"><div class="now-box-h"><span class="live-dot"></span>Happening now · ${fmtTime(t)}</div>
+          ${live.length ? live.map((s) => sessionRow(s)).join("") : `<div class="small muted" style="padding:4px 2px 2px">Nothing in session right now${next.length ? `. Next up at ${fmtTime(next[0].start)}` : ""}.</div>`}</div>`;
+        if (next.length) html += `<div class="now-line"><span>Up next</span></div>${grouped(next)}`;
+      }
       if (schedState.mine) {
         const all = SESSIONS.filter((s) => starred.has(s.id));
         html += `<button class="btn secondary block" id="ics-mine">&#128197; Add my ${all.length} sessions to my calendar</button>`;
@@ -214,6 +289,12 @@
     $$("[data-type]").forEach((b) => b.onclick = () => { schedState.type = b.dataset.type; renderSchedule(); });
     const im = $("#ics-mine");
     if (im) im.onclick = () => downloadIcs(SESSIONS.filter((s) => starred.has(s.id) && !s.allDay), "my-nysaf-2027.ics");
+    // Jump to what's happening now (once per visit to the tab).
+    const nl = $("#now-line");
+    if (nl && !schedState.scrolled) {
+      schedState.scrolled = true;
+      requestAnimationFrame(() => window.scrollTo({ top: nl.getBoundingClientRect().top + window.scrollY - 70, behavior: "smooth" }));
+    }
   }
 
   /* ---------------- SESSION SHEET ---------------- */
@@ -270,6 +351,7 @@
         <button class="${mapState.level === "cc" ? "on" : ""}" data-level="cc">City Center · Upper</button>
       </div>
       <div class="sponsor-credit">Map courtesy of <a href="#more/santoros">Santoro's Logging</a></div>
+      <div id="sel-banner"></div>
       <div class="map-wrap" id="map-wrap"><div id="map-inner" style="width:${mapState.zoom * 100}%">${svg}</div></div>
       <div class="map-tools">
         <div class="legend"><span><i style="background:#E3D9BF"></i>Hotel rooms</span><span><i style="background:#A9B8A6"></i>City Center</span><span><i style="background:#B8862F"></i>Selected</span></div>
@@ -308,13 +390,37 @@
 
   function selectRoom(r, openDetails) {
     mapState.sel = r;
+    const svg = $("#map-inner svg");
+    const els = $$(`#map-inner [data-room="${r}"]`);
     $$("#map-inner [data-room]").forEach((el) => el.classList.toggle("sel", el.dataset.room === r));
-    const el = $(`#map-inner [data-room="${r}"]`);
-    if (el && el.scrollIntoView) {
-      const wrap = $("#map-wrap");
-      const br = el.getBoundingClientRect(), wr = wrap.getBoundingClientRect();
-      wrap.scrollBy({ left: br.left - wr.left - wr.width / 2 + br.width / 2, top: br.top - wr.top - wr.height / 2 + br.height / 2, behavior: "smooth" });
+    if (svg) {
+      svg.classList.toggle("has-sel", els.length > 0);
+      svg.querySelectorAll(".pin").forEach((p) => p.remove());
     }
+    const banner = $("#sel-banner");
+    if (banner) {
+      const R = ROOMS[r];
+      banner.innerHTML = R ? `<div class="sel-banner"><span class="sel-dot"></span><div><b>${esc(R.name)}</b><br><span class="small">${els.length ? (R.level === "cc" ? "City Center · upper level" : "Hotel · lower level") : R.level === "cc" ? "Switch to the City Center · Upper tab to see it" : R.level === "hotel" ? "Switch to the Hotel · Lower Level tab to see it" : "Not on the floor plan yet"}</span></div><button class="sel-clear" aria-label="Clear selection">&times;</button></div>` : "";
+      const c = banner.querySelector(".sel-clear");
+      if (c) c.onclick = () => { mapState.sel = null; banner.innerHTML = ""; $$("#map-inner .sel").forEach((e) => e.classList.remove("sel")); if (svg) { svg.classList.remove("has-sel"); svg.querySelectorAll(".pin").forEach((p) => p.remove()); } };
+    }
+    if (!els.length || !svg) { if (openDetails) openRoom(r); return; }
+
+    // Drop a pin above the room (union of its shapes).
+    let x1 = Infinity, y1 = Infinity, x2 = -Infinity;
+    els.forEach((e) => { const b = e.getBBox(); x1 = Math.min(x1, b.x); y1 = Math.min(y1, b.y); x2 = Math.max(x2, b.x + b.width); });
+    const cx = (x1 + x2) / 2;
+    const vbTop = svg.viewBox.baseVal ? svg.viewBox.baseVal.y : 0;
+    const tipY = Math.max(y1 + 4, vbTop + 56); // keep the pin inside the map
+    svg.insertAdjacentHTML("beforeend", `<g class="pin" transform="translate(${cx} ${tipY})"><path d="M0 0 C-14 -20 -16 -26 -16 -34 A16 16 0 1 1 16 -34 C16 -26 14 -20 0 0 Z"/><circle cx="0" cy="-34" r="6"/></g>`);
+
+    // Zoom in on small screens (hotel map only; the City Center map is already large), then center it.
+    if (mapState.level === "hotel" && mapState.zoom < 2 && window.innerWidth < 700) { mapState.zoom = 2; $("#map-inner").style.width = "200%"; }
+    requestAnimationFrame(() => {
+      const wrap = $("#map-wrap");
+      const br = els[0].getBoundingClientRect(), wr = wrap.getBoundingClientRect();
+      wrap.scrollBy({ left: br.left - wr.left - wr.width / 2 + br.width / 2, top: br.top - wr.top - wr.height / 2 + br.height / 2, behavior: "smooth" });
+    });
     if (openDetails) openRoom(r);
   }
 
@@ -332,25 +438,78 @@
   }
 
   /* ---------------- NEARBY ---------------- */
-  const nearState = { cat: "all" };
+  const DAY_KEYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
+  const DAY_NAMES = { sun: "Sun", mon: "Mon", tue: "Tue", wed: "Wed", thu: "Thu", fri: "Fri", sat: "Sat" };
+  const toMin = (hm) => { const [h, m] = hm.split(":").map(Number); return h * 60 + m; };
+  function fmtHM(hm) {
+    let [h, m] = hm.split(":").map(Number);
+    h = h % 24;
+    if (h === 0 && m === 0) return "midnight";
+    const ap = h >= 12 ? "PM" : "AM", h12 = h % 12 || 12;
+    return m ? `${h12}:${String(m).padStart(2, "0")} ${ap}` : `${h12} ${ap}`;
+  }
+  function localParts(t) {
+    const p = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: TZ, weekday: "short", hour: "numeric", minute: "numeric", hourCycle: "h23" }).formatToParts(t).map((x) => [x.type, x.value]));
+    return { day: DAY_KEYS.indexOf(p.weekday.toLowerCase().slice(0, 3)), min: Number(p.hour) * 60 + Number(p.minute) };
+  }
+  // Returns { open: bool, text } or null if hours unknown.
+  function placeStatus(p, t = now()) {
+    if (!p.hours) return null;
+    const { day, min } = localParts(t);
+    const today = p.hours[DAY_KEYS[day]] || [], yest = p.hours[DAY_KEYS[(day + 6) % 7]] || [];
+    for (const [o, c] of yest) if (toMin(c) > 1440 && min < toMin(c) - 1440) return { open: true, text: `Open · closes ${fmtHM(c)}` };
+    for (const [o, c] of today) if (min >= toMin(o) && min < toMin(c)) {
+      const left = toMin(c) - min;
+      return { open: true, soon: left <= 45, text: left <= 45 ? `Closes soon · ${fmtHM(c)}` : `Open · closes ${fmtHM(c)}` };
+    }
+    const later = today.find(([o]) => toMin(o) > min);
+    if (later) return { open: false, text: `Closed · opens ${fmtHM(later[0])}` };
+    for (let i = 1; i <= 7; i++) {
+      const k = DAY_KEYS[(day + i) % 7], s = p.hours[k] || [];
+      if (s.length) return { open: false, text: `Closed · opens ${i === 1 ? "tomorrow" : DAY_NAMES[k]} ${fmtHM(s[0][0])}` };
+    }
+    return { open: false, text: "Closed" };
+  }
+  function hoursSummary(p) {
+    const order = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
+    const label = (k) => { const s = p.hours[k] || []; return s.length ? s.map(([o, c]) => `${fmtHM(o)}–${fmtHM(c)}`).join(", ") : "Closed"; };
+    const groups = [];
+    order.forEach((k) => {
+      const l = label(k), g = groups[groups.length - 1];
+      if (g && g.l === l) g.end = k; else groups.push({ start: k, end: k, l });
+    });
+    return groups.map((g) => `<div class="hrow"><span>${DAY_NAMES[g.start]}${g.start !== g.end ? "–" + DAY_NAMES[g.end] : ""}</span><span>${g.l}</span></div>`).join("");
+  }
+
+  const nearState = { cat: "all", openOnly: false };
   function renderNearby() {
     setTitle("Nearby", "Downtown Saratoga Springs");
     const cats = [["all", "All"], ["food", "Food"], ["bar", "Bars"], ["coffee", "Coffee"]];
-    const items = PLACES.filter((p) => nearState.cat === "all" || p.cat === nearState.cat).sort((a, b) => a.walk - b.walk);
+    let items = PLACES.filter((p) => nearState.cat === "all" || p.cat === nearState.cat).sort((a, b) => a.walk - b.walk);
+    if (nearState.openOnly) items = items.filter((p) => placeStatus(p)?.open);
     view.innerHTML = `
-      <div class="draft-banner">Draft list: names, hours and walk times will be checked before the meeting. Winter hours vary, so call ahead.</div>
-      <div class="chips">${cats.map(([k, l]) => `<button class="chip ${nearState.cat === k ? "on" : ""}" data-cat="${k}">${l}</button>`).join("")}</div>
-      ${items.map((p) => `
+      <div class="draft-banner">Hours checked ${esc(PLACES_CHECKED)}. Winter hours change, so please call ahead.</div>
+      <div class="chips">${cats.map(([k, l]) => `<button class="chip ${nearState.cat === k ? "on" : ""}" data-cat="${k}">${l}</button>`).join("")}
+        <button class="chip ${nearState.openOnly ? "on" : ""}" id="open-only">&#9679; Open now</button></div>
+      ${items.length ? "" : `<div class="empty">Nothing in this list is open right now.</div>`}
+      ${items.map((p) => {
+        const st = placeStatus(p);
+        return `
         <div class="card place">
           <div class="row1"><h3>${esc(p.name)}</h3><span class="walk">${p.walk === 0 ? "In the hotel" : `&#128694; ~${p.walk} min`}</span></div>
-          <span class="tag">${p.cat === "bar" ? "Bar" : p.cat === "coffee" ? "Coffee" : "Food"}</span>
+          <div class="cuisine">${esc(p.cuisine || "")}</div>
+          ${st ? `<div class="status ${st.open ? (st.soon ? "soon" : "open") : "closed"}">${esc(st.text)}</div>` : ""}
           <p>${esc(p.blurb)}</p>
+          ${p.hours ? `<details class="hours"><summary>Hours</summary>${hoursSummary(p)}</details>` : `<div class="hours-text">&#128339; ${esc(p.hoursText || "Hours not listed")}</div>`}
+          ${p.confidence === "low" ? `<div class="warn small">Sources disagree on this place's hours. Please call first.</div>` : ""}
           <div class="addr">${esc(p.address)}</div>
-          ${p.noDirections ? "" : `<div class="actions"><a class="btn secondary" href="${mapsLink(p.name + ", " + p.address)}" target="_blank" rel="noopener">Directions &#8599;</a>${p.phone ? `<a class="btn secondary" href="tel:${p.phone}">Call</a>` : ""}</div>`}
-        </div>`).join("")}
-      <p class="small muted" style="text-align:center">Walk times are from the Saratoga Hilton (534 Broadway).</p>
+          <div class="actions">${p.noDirections ? "" : `<a class="btn secondary" href="${mapsLink(p.name + ", " + p.address)}" target="_blank" rel="noopener">Directions &#8599;</a>`}${p.phone ? `<a class="btn secondary" href="tel:${p.phone.replace(/[^\d+]/g, "")}">&#128222; Call</a>` : ""}</div>
+        </div>`;
+      }).join("")}
+      <p class="small muted" style="text-align:center">Walk times are approximate, from the Saratoga Hilton (534 Broadway).</p>
     `;
     $$("[data-cat]").forEach((b) => b.onclick = () => { nearState.cat = b.dataset.cat; renderNearby(); });
+    $("#open-only").onclick = () => { nearState.openOnly = !nearState.openOnly; renderNearby(); };
   }
 
   /* ---------------- MORE ---------------- */
@@ -459,15 +618,26 @@
     },
     santoros() {
       setTitle("Santoro's Logging", "App sponsor");
-      const rows = [];
-      if (SANTOROS.phone) rows.push(`<a class="btn" href="tel:${SANTOROS.phone.replace(/[^\d+]/g, "")}">&#128222; ${esc(SANTOROS.phone)}</a>`);
-      if (SANTOROS.email) rows.push(`<a class="btn secondary" href="mailto:${esc(SANTOROS.email)}">&#9993; Email us</a>`);
+      const c = SANTOROS.contact;
+      const tel = c.phone.replace(/[^\d+]/g, "");
       return `<div class="card santoros-page">
-          <img src="img/santoros-logo-s.png" alt="Santoro's Logging">
+          <div class="logo-plate"><img src="img/santoros-logo-s.png" alt="Santoro's Logging"></div>
           <div class="tagline">${esc(SANTOROS.tagline)}</div>
           <p>${esc(SANTOROS.about)}</p>
-          <a class="btn block" href="${SANTOROS.website}" target="_blank" rel="noopener">Visit ${esc(SANTOROS.websiteLabel)} &#8599;</a>
-          ${rows.length ? `<div class="btn-row">${rows.join("")}</div>` : `<p class="small muted" style="text-align:center">Phone and email coming soon.</p>`}
+          <a class="btn block" href="${SANTOROS.website}" target="_blank" rel="noopener" data-track="Santoro's website">&#127760; Visit ${esc(SANTOROS.websiteLabel)} &#8599;</a>
+        </div>
+
+        <h2>Contact</h2>
+        <div class="card contact-card">
+          <div class="contact-head">
+            <div class="avatar">${esc(c.name.split(" ").map((w) => w[0]).join(""))}</div>
+            <div><div class="cname">${esc(c.name)}</div><div class="ctitle">${esc(c.title)}</div><div class="small muted">Santoro's Logging</div></div>
+          </div>
+          <a class="crow" href="tel:${tel}" data-track="Call Santoro's"><span>&#128222;</span><span>${esc(c.phone)}</span><span class="chev">&#8250;</span></a>
+          <a class="crow" href="mailto:${esc(c.email)}?subject=${encodeURIComponent("Met you at the NYSAF Annual Meeting")}" data-track="Email Santoro's"><span>&#9993;</span><span>${esc(c.email)}</span><span class="chev">&#8250;</span></a>
+          <a class="crow" href="${SANTOROS.website}" target="_blank" rel="noopener" data-track="Santoro's website"><span>&#127760;</span><span>${esc(SANTOROS.websiteLabel)}</span><span class="chev">&#8599;</span></a>
+          <a class="btn gold block" href="${c.vcard}" ${isIOS() ? "" : 'download="Gabe-DeBrita-Santoros-Logging.vcf"'} type="text/vcard" data-track="Add contact">&#10133; Add contact to my phone</a>
+          <p class="small muted" style="text-align:center;margin:8px 0 0">Opens a contact card you can save to your phone's contacts.</p>
         </div>`;
     },
     about() {
@@ -478,6 +648,10 @@
           <p class="small">Companion app for attendees, brought to you by Santoro's Logging. Schedule and rooms follow the NYSAF agenda; check announcements for changes.</p>
           <p class="small muted">Draft version 0.1 · works offline once opened.</p>
         </div>
+        <div class="card"><h3>Appearance</h3>
+          <div class="seg" style="margin:8px 0 0">${[["auto", "Match phone"], ["light", "Light"], ["dark", "Dark"]].map(([k, l]) => `<button class="${store.get("theme", "auto") === k ? "on" : ""}" data-theme="${k}">${l}</button>`).join("")}</div></div>
+        <div class="card"><h3>Privacy</h3>
+          <p class="small">This app keeps your starred sessions and settings on your phone only. It counts taps on a few sponsor buttons (like "Add contact") anonymously, with no names, contacts or locations collected.</p></div>
         <div class="card"><h3>Add to your home screen</h3>
           <p class="small"><b>iPhone:</b> tap Share, then <i>Add to Home Screen</i>.<br><b>Android:</b> tap the &#8942; menu, then <i>Install app</i> or <i>Add to Home screen</i>.</p></div>
         <div class="card"><h3>Preview a time (for testing)</h3>
@@ -507,6 +681,7 @@
     if (name === "weather") renderWeatherCard(true);
     if (name === "fieldtrips") renderFieldTripWeather();
     if (name === "about") {
+      $$("[data-theme]").forEach((b) => b.onclick = () => { store.set("theme", b.dataset.theme); applyTheme(); route(); });
       $("#preview-set").onclick = () => {
         const v = $("#preview-time").value;
         if (v) { store.set("previewNow", v + ":00-05:00"); route(); }
@@ -602,6 +777,7 @@
   function route() {
     closeSheet();
     const r = currentRoute();
+    if (r.name !== "schedule") schedState.scrolled = false;
     $$("#tabbar a").forEach((a) => a.classList.toggle("active", a.dataset.tab === r.name));
     $("#back").hidden = !(r.name === "more" && r.sub);
     if (r.name === "schedule") renderSchedule();
@@ -650,9 +826,17 @@
     window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
   }
 
+  $("#theme-btn").onclick = () => {
+    store.set("theme", document.documentElement.classList.contains("dark") ? "light" : "dark");
+    applyTheme();
+    if (currentRoute().sub === "about") route();
+  };
+
+  applyTheme();
   splash();
   netStatus();
   route();
+  loadAnalytics();
   // Keep "Now" / countdowns fresh while the app is open.
   setInterval(() => { const r = currentRoute(); if (r.name === "home" && $("#sheet").hidden) renderHome(); }, 60 * 1000);
 })();
