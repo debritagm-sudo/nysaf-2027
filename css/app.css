@@ -382,3 +382,34 @@ details.earlier summary { cursor: pointer; color: var(--muted); font-weight: 600
 
 html.dark .wx-days b, html.dark .weather .temp { color: var(--heading); }
 
+
+/* ---------- Speakers ---------- */
+.search { width: 100%; padding: 11px 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--card); color: var(--ink); font-size: 1rem; margin-bottom: 12px; }
+.spk { padding: 0; overflow: hidden; }
+.spk summary { display: flex; align-items: center; gap: 12px; padding: 12px 14px; cursor: pointer; list-style: none; }
+.spk summary::-webkit-details-marker { display: none; }
+.spk-av { width: 42px; height: 42px; border-radius: 50%; background: var(--paper); color: var(--green); font-weight: 800; display: grid; place-items: center; flex: none; }
+.spk-h { flex: 1; min-width: 0; }
+.spk-h b { display: block; }
+.spk-h span { font-size: .84rem; color: var(--muted); }
+.spk summary .chev { color: #B0B4A8; font-size: 1.3rem; transition: transform .2s; }
+.spk[open] summary .chev { transform: rotate(90deg); }
+.spk[open] summary { border-bottom: 1px solid var(--line); }
+.spk-body { padding: 4px 14px 10px; }
+.spk-body p { font-size: .92rem; }
+.spk-links { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 10px; }
+.pill { display: inline-block; padding: 7px 12px; border-radius: 99px; background: var(--paper); color: var(--green); text-decoration: none; font-size: .84rem; font-weight: 600; word-break: break-all; }
+.pill.li { background: #0A66C2; color: #fff; }
+.spk-sess .row { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; border: 0; border-top: 1px solid var(--line); background: none; padding: 10px 0; color: var(--ink); cursor: pointer; }
+.spk-sess .lbl { flex: 1; }
+.spk-sess .chev { color: #B0B4A8; }
+a.speaker { display: block; text-decoration: none; color: var(--ink); border-top: 1px solid var(--line); }
+a.speaker em { font-style: normal; font-size: .8rem; color: var(--green); font-weight: 600; }
+html.dark .pill { background: #26332B; color: #9FDCAF; }
+html.dark .pill.li { background: #0A66C2; color: #fff; }
+html.dark .spk-av { background: #26332B; color: #9FDCAF; }
+html.dark a.speaker { color: var(--ink); }
+
+.creds { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 10px 0 2px; }
+.creds span { background: var(--paper); color: var(--green); border: 1px solid rgba(184,134,47,.5); border-radius: 99px; padding: 4px 10px; font-size: .8rem; font-weight: 700; }
+html.dark .creds span { background: #26332B; color: #9FDCAF; }

@@ -318,7 +318,7 @@
       ${roomHtml ? `<div class="kv"><span class="k">&#128205;</span><div>${roomHtml}</div></div>` : ""}
       ${s.sponsor ? `<div class="kv"><span class="k">&#11088;</span><div class="muted">Sponsored by: ${esc(s.sponsor)}</div></div>` : ""}
       ${s.summary ? `<p>${esc(s.summary)}</p>` : ""}
-      ${s.speakers && s.speakers.length ? `<h3 style="margin-top:14px">${s.speakers.length > 1 ? "Speakers" : "Speaker"}</h3>${s.speakers.map((p) => `<div class="speaker"><b>${esc(p.name)}</b><span>${esc(p.org)}</span></div>`).join("")}` : ""}
+      ${s.speakers && s.speakers.length ? `<h3 style="margin-top:14px">${s.speakers.length > 1 ? "Speakers" : "Speaker"}</h3>${s.speakers.map((p) => /staff$/i.test(p.name) ? `<div class="speaker"><b>${esc(p.name)}</b><span>${esc(p.org)}</span></div>` : `<a class="speaker" href="#more/speakers?p=${encodeURIComponent(p.name)}" data-close><b>${esc(p.name)}</b><span>${esc((SPEAKER_INFO[p.name] || {}).title || p.org)}</span><em>Bio &amp; links &#8250;</em></a>`).join("")}` : ""}
       ${s.links ? `<p>${s.links.map((l) => `<a href="${l.url}" target="_blank" rel="noopener">${esc(l.label)} &#8599;</a>`).join("<br>")}</p>` : ""}
       ${s.note ? `<div class="note">${esc(s.note)}</div>` : ""}
       ${s.allDay ? "" : `<div class="btn-row">
@@ -545,21 +545,42 @@
         <h2>Hours</h2>${items.map((s) => sessionRow(s, { showDay: true })).join("")}
         <div class="note">Location: Winners Circle. It isn't shown on the hotel floor plan yet; directions will be added once confirmed. Proceeds and item list: TODO from NYSAF.</div>`;
     },
-    speakers() {
-      setTitle("Speakers", "");
+    speakers(params) {
+      setTitle("Speakers", "Tap a name for bio & links");
       const map = new Map();
       SESSIONS.forEach((s) => (s.speakers || []).forEach((p) => {
         if (/staff$/i.test(p.name)) return;
         const k = p.name;
         if (!map.has(k)) map.set(k, { ...p, sessions: [] });
-        map.get(k).sessions.push(s);
+        const e = map.get(k);
+        if (e.org === "Panelist" || !e.org) e.org = p.org || e.org;
+        e.sessions.push(s);
       }));
       const last = (n) => n.replace(/^Dr\.\s*/, "").replace(/,.*$/, "").trim().split(" ").pop();
       const people = [...map.values()].sort((a, b) => last(a.name).localeCompare(last(b.name)));
-      return `<div class="list">${people.map((p) => `
-        <button class="row" data-session="${p.sessions[0].id}"><span class="lbl"><b>${esc(p.name)}</b><br><span class="small muted">${esc(p.org)}</span><br><span class="small">${p.sessions.map((s) => esc(s.title)).join("<br>")}</span></span><span class="chev">&#8250;</span></button>`).join("")}</div>`;
-    },
-    fieldtrips() {
+      const open = params && params.p;
+      return `<input id="sp-search" class="search" type="search" placeholder="Search speakers or organizations" autocomplete="off">
+        <div id="sp-list">${people.map((p) => {
+        const info = SPEAKER_INFO[p.name] || {};
+        const plain = p.name.replace(/^Dr\.\s*/, "").replace(/,.*$/, "");
+        const li = "https://www.linkedin.com/search/results/people/?keywords=" + encodeURIComponent(plain + " " + (info.title || p.org || "").split(/[,;(]/)[0].replace(/^(Panelist|Organizer)$/, "forestry"));
+        return `<details class="card spk" data-name="${esc((p.name + " " + p.org + " " + (info.title || "")).toLowerCase())}" ${open === p.name ? "open" : ""} id="spk-${esc(plain.replace(/\W+/g, "-"))}">
+          <summary><div class="spk-av">${esc(plain.split(" ").map((w) => w[0]).join("").slice(0, 2))}</div>
+            <div class="spk-h"><b>${esc(p.name)}</b><span>${esc(info.title || p.org || "")}</span></div><span class="chev">&#8250;</span></summary>
+          <div class="spk-body">
+            ${info.bio ? `<p>${esc(info.bio)}</p>` : `<p class="small muted">No public bio found yet.</p>`}
+            <div class="spk-links">
+              ${(info.links || []).map((l) => `<a class="pill" href="${l.url}" target="_blank" rel="noopener">${esc(l.label)} &#8599;</a>`).join("")}
+              ${info.page ? `<a class="pill" href="${info.page}">Contact card &#8250;</a>` : ""}
+              ${info.email ? `<a class="pill" href="mailto:${esc(info.email)}">&#9993; ${esc(info.email)}</a>` : ""}
+              <a class="pill li" href="${li}" target="_blank" rel="noopener">Find on LinkedIn &#8599;</a>
+            </div>
+            <div class="spk-sess">${p.sessions.map((s) => `<button class="row" data-session="${s.id}"><span class="lbl"><b>${esc(s.title)}</b><br><span class="small muted">${timeRange(s)} &middot; ${esc(roomLabel(s))}</span></span><span class="chev">&#8250;</span></button>`).join("")}</div>
+          </div>
+        </details>`;
+      }).join("")}</div>
+        <p class="small muted" style="text-align:center">Bios and links gathered from public organization pages, ${SPEAKERS_CHECKED}. Titles may have changed. Spot an error? Let the NYSAF registration desk know.</p>`;
+    },    fieldtrips() {
       setTitle("Field Trips", "Friday, Feb 5 · extra fee");
       return SESSIONS.filter((s) => s.type === "fieldtrip").map((s) => {
         const R = ROOMS[s.room[0]];
@@ -623,6 +644,7 @@
       return `<div class="card santoros-page">
           <div class="logo-plate"><img src="img/santoros-logo-s.png" alt="Santoro's Logging"></div>
           <div class="tagline">${esc(SANTOROS.tagline)}</div>
+          <div class="creds">${(SANTOROS.credentials || []).map((c) => `<span>&#10003; ${esc(c)}</span>`).join("")}</div>
           <p>${esc(SANTOROS.about)}</p>
           <a class="btn block" href="${SANTOROS.website}" target="_blank" rel="noopener" data-track="Santoro's website">&#127760; Visit ${esc(SANTOROS.websiteLabel)} &#8599;</a>
         </div>
@@ -663,7 +685,13 @@
     }
   };
 
-  function afterPage(name) {
+  function afterPage(name, params) {
+    if (name === "speakers") {
+      const inp = $("#sp-search");
+      inp.oninput = () => { const q = inp.value.trim().toLowerCase(); $$(".spk").forEach((d) => d.hidden = !!q && !d.dataset.name.includes(q)); };
+      const o = $(".spk[open]");
+      if (o) setTimeout(() => window.scrollTo({ top: o.getBoundingClientRect().top + window.scrollY - 70 }), 300);
+    }
     if (name === "auction") {
       const b = $("#auction-ics");
       if (b) b.onclick = () => downloadIcs([{ id: "auction-final", title: "Silent auction: final bids due 10:30 AM", start: "2027-02-05T10:00:00-05:00", end: "2027-02-05T10:30:00-05:00", room: ["winners-circle"], summary: "Final bids are due at 10:30 AM in Winners Circle." }], "nysaf-auction-reminder.ics");
@@ -783,7 +811,7 @@
     if (r.name === "schedule") renderSchedule();
     else if (r.name === "map") renderMap(r.params);
     else if (r.name === "nearby") renderNearby();
-    else if (r.name === "more" && r.sub && PAGES[r.sub]) { view.innerHTML = PAGES[r.sub](); afterPage(r.sub); }
+    else if (r.name === "more" && r.sub && PAGES[r.sub]) { view.innerHTML = PAGES[r.sub](r.params); afterPage(r.sub, r.params); }
     else if (r.name === "more") renderMore();
     else renderHome();
     window.scrollTo(0, 0);

@@ -131,7 +131,7 @@ const SESSIONS = [
 
   { id: "gs2", day: "thu", start: "2027-02-04T10:30:00-05:00", end: "2027-02-04T12:00:00-05:00",
     title: "State of NY Forests and Forestry", type: "general", room: ["cc-2ab"],
-    speakers: [ { name: "Courtney Woods-Johnson", org: "Executive Director, ESFPA" },
+    speakers: [ { name: "Courtney Johnson-Woods", org: "Executive Director, ESFPA" },
                 { name: "Fiona Watt", org: "Director of Lands and Forests, NYS DEC" } ] },
 
   { id: "lunch-thu", day: "thu", start: "2027-02-04T12:00:00-05:00", end: "2027-02-04T13:45:00-05:00",
@@ -210,7 +210,7 @@ const SESSIONS = [
 
   { id: "bo3a", day: "fri", start: "2027-02-05T10:45:00-05:00", end: "2027-02-05T12:00:00-05:00",
     title: "Breakout 3A: The Seedling Supply Chain — Species for Climate Resilience & Healthy Root Structure", type: "breakout", room: ["broadway-12"],
-    speakers: [ { name: "Dr. Deborah Hillbert", org: "SUNY ESF" } ],
+    speakers: [ { name: "Dr. Deborah Hilbert", org: "SUNY ESF" } ],
     summary: "Why so many planted trees fail: problems in the nursery supply chain, barriers to native species diversity, and how healthy root development helps young trees survive and mature." },
 
   { id: "bo3b", day: "fri", start: "2027-02-05T10:45:00-05:00", end: "2027-02-05T12:00:00-05:00",
@@ -230,7 +230,7 @@ const SESSIONS = [
 
   { id: "ft2", day: "fri", start: "2027-02-05T13:00:00-05:00", end: "2027-02-05T16:00:00-05:00",
     title: "Field Trip 2: Saratoga Tree Nursery", type: "fieldtrip", room: ["tree-nursery"], fee: true,
-    speakers: [ { name: "Saratoga Tree Nursery staff", org: "NYS DEC" }, { name: "Dr. Deborah Hillbert", org: "SUNY ESF" } ],
+    speakers: [ { name: "Saratoga Tree Nursery staff", org: "NYS DEC" }, { name: "Dr. Deborah Hilbert", org: "SUNY ESF" } ],
     summary: "See the upcoming upgrades to the state tree nursery, and learn to read seedling root systems to judge their chances of survival. Useful for urban foresters and for reforestation professionals.",
     note: "Dress for February in the field." }
 ];
@@ -345,7 +345,8 @@ const RESOURCES = [
 const SANTOROS = {
   name: "Santoro's Logging",
   tagline: "Proud to support New York's forestry community",
-  about: "Santoro's Logging is a New York logging company working alongside the foresters, landowners and mills that keep our forests healthy and productive. We're glad to bring this app to the 2027 NYSAF Annual Meeting.",
+  about: "Santoro's Logging is a fully integrated cut-to-length logging company specializing in high-quality forest management in New York. The company is Master Logger Certified, and every member of our crew is a Trained Logger Certified (TLC) logger. We work alongside the foresters, landowners and mills that keep New York's forests healthy and productive, and we're glad to bring this app to the 2027 NYSAF Annual Meeting.",
+  credentials: ["Cut-to-length", "Master Logger Certified", "Trained Logger Certified crew"],
   website: "https://santoroslogging.com",
   websiteLabel: "santoroslogging.com",
   contact: {

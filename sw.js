@@ -1,11 +1,12 @@
 /* Service worker: saves the app on the phone so it works with no signal.
    Bump VERSION whenever any app file changes so phones pick up the update. */
-const VERSION = "nysaf27-v0.2.0";
+const VERSION = "nysaf27-v0.3.0";
 const SHELL = [
   "./",
   "index.html",
   "css/app.css",
   "js/data.js",
+  "js/speakers.js",
   "js/map.js",
   "js/app.js",
   "manifest.webmanifest",
